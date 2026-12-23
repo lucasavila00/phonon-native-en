@@ -1,0 +1,3 @@
+target/
+# The files of the voices, which the tests download.
+/voices/

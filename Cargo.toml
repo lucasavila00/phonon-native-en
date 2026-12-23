@@ -1,0 +1,43 @@
+[package]
+name = "phonon-native-en"
+description = "A speech server: the English voices of Phonon, on a Linux x86-64 CPU."
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100.1"
+publish = false
+license = "MIT"
+repository = "https://github.com/lucasavila00/phonon-native-en"
+
+[dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "query", "tokio"] }
+mimalloc = { version = "0.1", default-features = false }
+# The runtime of Phonon and its tensors. The two versions belong together.
+ptts = { version = "=0.8.2", features = ["hf"] }
+xn = "=0.2.15"
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider"] }
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+tokio = { version = "1", features = ["net", "rt-multi-thread", "signal", "sync"] }
+webpki-roots = "1"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros"] }
+
+[lints.rust]
+unsafe_code = "deny"
+missing_docs = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[profile.release]
+strip = "debuginfo"
+codegen-units = 16
+lto = "thin"
+
+# The tests speak: the runtime is slow when it is not optimized.
+[profile.dev.package."*"]
+opt-level = 3
+debug = false

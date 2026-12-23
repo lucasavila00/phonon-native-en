@@ -10,7 +10,7 @@ speech=$(mktemp)
 trap 'docker logs "$container"; docker rm --force "$container" > /dev/null; rm "$speech"' EXIT
 
 # The log ends when the server stops: then `grep` fails.
-timeout 120 docker logs --follow "$container" 2>&1 | grep --max-count=1 "^listening on "
+grep --max-count=1 "^listening on " < <(timeout 120 docker logs --follow "$container" 2>&1)
 address=$(docker port "$container" 8080)
 
 [ "$(curl --silent --show-error --fail "http://$address/health")" = ok ]

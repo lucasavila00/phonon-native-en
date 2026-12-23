@@ -18,4 +18,11 @@ curl --silent --show-error --fail --output "$speech" \
   --data-raw "The derivative is the slope of the curve." "http://$address/speech?voice=phonon/hugh"
 # More than one second of audio: 24,000 samples of 2 bytes.
 [ "$(head --bytes=4 "$speech")" = RIFF ] && [ "$(stat --format=%s "$speech")" -gt 48000 ]
+
+# A new volume gets the owner of the folder in the image: the server must be able to write there.
+unused=$(docker create phonon-native-en)
+owner=$(docker cp "$unused:/voices" - | tar --list --verbose --numeric-owner | awk 'NR == 1 { print $2 }')
+docker rm --volumes "$unused" > /dev/null
+[ "$owner" = 1000/1000 ]
+
 echo "The image speaks: $(stat --format=%s "$speech") bytes"

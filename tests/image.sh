@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Starts the image `phonon-native-en` of this computer with the files of `voices/`, and speaks one sentence.
+# Starts the image `phonon-native-en` of this computer with the files of `voices/`, reads the list of its voices, and
+# speaks one sentence.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -14,10 +15,20 @@ grep --max-count=1 "^listening on " < <(timeout 120 docker logs --follow "$conta
 address=$(docker port "$container" 8080)
 
 [ "$(curl --silent --show-error --fail "http://$address/health")" = ok ]
+voices=$(curl --silent --show-error --fail "http://$address/voices")
+[[ "$voices" == *'"id":"phonon/hugh"'* ]]
 curl --silent --show-error --fail --output "$speech" \
-  --data-raw "The derivative is the slope of the curve." "http://$address/speech?voice=phonon/hugh"
+  --json '{ "voice": "phonon/hugh", "text": "The derivative is the slope of the curve." }' "http://$address/speech"
 # More than one second of audio: 24,000 samples of 2 bytes.
 [ "$(head --bytes=4 "$speech")" = RIFF ] && [ "$(stat --format=%s "$speech")" -gt 48000 ]
+
+# The status of a request to `/speech` that gets no speech.
+refused() {
+  curl --silent --output /dev/null --write-out '%{http_code}' "$@" "http://$address/speech"
+}
+[ "$(refused --header "Content-Type: text/plain" --data-raw '{ "voice": "phonon/hugh", "text": "Yes." }')" = 415 ]
+[ "$(refused --json '{ "voice": "phonon/nobody", "text": "Yes." }')" = 400 ]
+[ "$(refused --json '{ "voice": "phonon/hugh", "text": " " }')" = 422 ]
 
 # A new volume gets the owner of the folder in the image: the server must be able to write there.
 unused=$(docker create phonon-native-en)

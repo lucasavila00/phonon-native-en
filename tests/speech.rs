@@ -4,7 +4,8 @@
 use std::io::{BufRead, BufReader};
 use std::process::{Child, Command, Stdio};
 
-use reqwest::{Client, StatusCode};
+use reqwest::{Client, StatusCode, header};
+use serde_json::{Value, json};
 
 /// The bytes of the header of a WAV file, before its samples.
 const HEADER: usize = 44;
@@ -33,22 +34,21 @@ impl Server {
         Self { process, address, http }
     }
 
-    async fn speech(&self, voice: &str, text: &str) -> (StatusCode, Vec<u8>) {
-        let url = format!("{}/speech?voice={voice}", self.address);
-        let answer = self.http.post(url).body(text.to_owned()).send().await.expect("an answer");
-        (answer.status(), answer.bytes().await.expect("a body").to_vec())
-    }
-
     async fn wav(&self, voice: &str, text: &str) -> Vec<u8> {
-        let (status, body) = self.speech(voice, text).await;
-        assert_eq!(status, StatusCode::OK, "{}", String::from_utf8_lossy(&body));
-        body
+        let url = format!("{}/speech", self.address);
+        let asked = json!({ "voice": voice, "text": text });
+        let answer = self.http.post(url).json(&asked).send().await.expect("an answer");
+        assert_eq!(answer.status(), StatusCode::OK, "{:?}", answer.text().await);
+        assert_eq!(answer.headers()[header::CONTENT_TYPE], "audio/wav");
+        answer.bytes().await.expect("a body").to_vec()
     }
 
-    async fn refused(&self, voice: &str, text: &str) -> String {
-        let (status, body) = self.speech(voice, text).await;
-        assert!(status.is_client_error(), "{status}");
-        String::from_utf8(body).expect("text")
+    /// The status and the text of a request that gets no speech.
+    async fn refused(&self, content_type: &str, body: String) -> (StatusCode, String) {
+        let request = self.http.post(format!("{}/speech", self.address));
+        let request = request.header(header::CONTENT_TYPE, content_type).body(body);
+        let answer = request.send().await.expect("an answer");
+        (answer.status(), answer.text().await.expect("text"))
     }
 }
 
@@ -91,6 +91,22 @@ async fn the_server_speaks_its_voices() {
         server.http.get(format!("{}/health", server.address)).send().await.expect("an answer");
     assert_eq!(health.status(), StatusCode::OK);
 
+    let voices = server.http.get(format!("{}/voices", server.address)).send().await;
+    let voices: Value = voices.expect("an answer").json().await.expect("JSON");
+    let voices = voices["voices"].as_array().expect("a list");
+    assert_eq!(voices.len(), 25);
+    assert_eq!(
+        voices.iter().find(|voice| voice["id"] == "phonon/hugh"),
+        Some(&json!({
+            "id": "phonon/hugh",
+            "name": "Hugh",
+            "gender": "male",
+            "locale": "en-GB",
+            "description": "Soft and close, airy in texture, with lively pitch movement and an attentive, sincere delivery.",
+            "version": "1",
+        }))
+    );
+
     // Three sentences at the same time.
     let sentence = "The derivative is the slope of the curve at one point.";
     let (first, bank, light) = tokio::join!(
@@ -107,17 +123,32 @@ async fn the_server_speaks_its_voices() {
         tokio::join!(server.wav("phonon/hugh", sentence), server.wav("phonon/hugh", sentence));
     assert!(first == second && first == third);
 
-    // A Spanish voice is an unknown voice too.
-    for voice in ["phonon/nobody", "phonon/noa"] {
-        assert_eq!(
-            server.refused(voice, sentence).await,
-            format!("no English voice of Phonon \"{voice}\"")
-        );
+    let json = "application/json";
+    let asked = |voice: &str, text: &str| json!({ "voice": voice, "text": text }).to_string();
+    let (status, why) = server.refused("text/plain", asked("phonon/hugh", sentence)).await;
+    assert_eq!(status, StatusCode::UNSUPPORTED_MEDIA_TYPE);
+    assert!(why.contains("application/json"), "{why}");
+    // JSON that is not complete, and JSON with no text.
+    for (body, part) in [("{", "EOF"), (r#"{ "voice": "phonon/hugh" }"#, "missing field `text`")] {
+        let (status, why) = server.refused(json, body.to_owned()).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert!(why.contains(part), "{why}");
     }
     assert_eq!(
-        server.refused("phonon/hugh", " ").await,
-        "nothing to synthesize: the text is empty"
+        server.refused(json, asked("phonon/nobody", sentence)).await,
+        (
+            StatusCode::BAD_REQUEST,
+            "no voice \"phonon/nobody\": GET /voices has the list".to_owned()
+        )
     );
-    let long = server.refused("phonon/hugh", &"word ".repeat(500)).await;
-    assert!(!long.contains('\n'), "{long}");
+    // Sentences that the model cannot speak.
+    for (text, why) in [
+        (" ", "nothing to synthesize: the text is empty"),
+        (&"word ".repeat(500), "the sentence has 2500 bytes, and the limit is 2000"),
+    ] {
+        assert_eq!(
+            server.refused(json, asked("phonon/hugh", text)).await,
+            (StatusCode::UNPROCESSABLE_ENTITY, why.to_owned())
+        );
+    }
 }

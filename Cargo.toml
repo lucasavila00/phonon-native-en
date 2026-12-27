@@ -9,7 +9,7 @@ license = "MIT"
 repository = "https://github.com/lucasavila00/phonon-native-en"
 
 [dependencies]
-axum = { version = "0.8", default-features = false, features = ["http1", "query", "tokio"] }
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
 mimalloc = { version = "0.1", default-features = false }
 # The runtime of Phonon and its tensors. The two versions belong together.
 ptts = { version = "=0.8.2", features = ["hf"] }
@@ -23,6 +23,7 @@ tokio = { version = "1", features = ["net", "rt-multi-thread", "signal", "sync"]
 webpki-roots = "1"
 
 [dev-dependencies]
+reqwest = { version = "0.13", default-features = false, features = ["json"] }
 tokio = { version = "1", features = ["macros"] }
 
 [lints.rust]

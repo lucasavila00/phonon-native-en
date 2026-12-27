@@ -25,6 +25,9 @@ const REWRITES: &str = "codes,emails,urls,abbreviations,elongations";
 const TEMPERATURE: f32 = 0.3;
 const SEED: u64 = 4_242_424_242_424_242;
 
+/// The most bytes of a sentence.
+const SENTENCE_BYTES: usize = 2000;
+
 /// The English model of Phonon, with its voices, loaded.
 pub struct Speech {
     model: TTSModel<Q80F32>,
@@ -49,15 +52,17 @@ struct Files {
 
 /// Why a sentence has no speech.
 pub enum Refused {
-    /// The caller can correct the request.
-    Request(String),
+    /// The server does not have the voice.
+    Voice(String),
+    /// The model cannot speak the sentence.
+    Sentence(String),
     Server(String),
 }
 
 impl From<ptts::Error> for Refused {
     fn from(error: ptts::Error) -> Self {
         match error {
-            ptts::Error::InvalidArgument(message) => Self::Request(message),
+            ptts::Error::InvalidArgument(message) => Self::Sentence(message),
             error => Self::Server(error.to_string()),
         }
     }
@@ -77,8 +82,8 @@ impl Files {
             folder.file(&CONFIG).await?,
         ];
         let mut voices = Vec::new();
-        for (id, file) in &VOICES {
-            voices.push((*id, folder.file(file).await?));
+        for voice in &VOICES {
+            voices.push((voice.id, folder.file(&voice.file).await?));
         }
         Ok(Self { model, voices })
     }
@@ -121,8 +126,15 @@ impl Speech {
     /// The WAV file of `text` with the voice `voice`: 16-bit PCM, mono, 24 kHz.
     pub fn say(&self, voice: &str, text: &str) -> Result<Vec<u8>, Refused> {
         let known = self.voices.get(voice);
-        let voice = known
-            .ok_or_else(|| Refused::Request(format!("no English voice of Phonon \"{voice}\"")))?;
+        let voice = known.ok_or_else(|| {
+            Refused::Voice(format!("no voice \"{voice}\": GET /voices has the list"))
+        })?;
+        if text.len() > SENTENCE_BYTES {
+            return Err(Refused::Sentence(format!(
+                "the sentence has {} bytes, and the limit is {SENTENCE_BYTES}",
+                text.len()
+            )));
+        }
         let samples = self.samples(voice, text)?;
         let mut wav = Vec::new();
         write_pcm_as_wav(&mut wav, &samples, self.model.sample_rate() as u32, 1)

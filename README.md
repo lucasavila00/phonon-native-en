@@ -1,8 +1,10 @@
 # phonon-native-en
 
-A speech server: the English voices of [Phonon](https://huggingface.co/gradium/phonon-31m-en) on a Linux x86-64 CPU. It gets a sentence and a voice, and gives the audio. It needs no GPU and no speech API.
+A speech server: the English voices of [Phonon](https://huggingface.co/gradium/phonon-31m-en) on a Linux x86-64 CPU. It gets a sentence and a voice, and gives the audio. It is free, and needs no GPU and no account.
 
-**The server has no authentication: run it in a private network.**
+It is an example of a speech server for [aula](https://github.com/lucasavila00/aula), a program that makes narrated videos. aula speaks its own voices, and gets each other voice from a server with this small HTTP API. Other programs can use the server too.
+
+**The server has no authentication: run it in a private network.** Each program that can reach it can use it. The command below lets only the programs of the same computer reach it. For a program in another container, put both in one Docker network and leave out `--publish`.
 
 ## Run it
 
@@ -27,24 +29,55 @@ The image has the arguments `0.0.0.0:8080 /voices`. To change them, put both aft
 | `<address>` | The IP address and the port. With the port 0, the system selects one. |
 | `<folder>` | The folder of the files. A file is at `<sha256>/<name>`. |
 
-## The requests
+## The API
+
+Two calls: the list of the voices, and the speech of one sentence.
 
 ```bash
-curl 'http://localhost:8080/speech?voice=phonon/hugh' \
-  --data-raw 'The derivative is the slope of the curve.' -o speech.wav
+curl http://localhost:8080/voices
+
+curl http://localhost:8080/speech -o speech.wav \
+  --json '{ "voice": "phonon/hugh", "text": "The derivative is the slope of the curve." }'
 ```
 
-| Request | Answer |
-| --- | --- |
-| `POST /speech?voice=<id>` | `200` and `audio/wav`: 24 kHz, mono, 16-bit PCM. |
-| `GET /health` | `200` and `ok`: the voices are loaded. |
+`GET /health` answers `200` and `ok`: the voices are loaded.
 
-| Input | Meaning |
-| --- | --- |
-| `<id>` | A voice of [`src/voices.rs`](src/voices.rs), for example `phonon/hugh`. |
-| The body | One sentence, as UTF-8 text of 2,000 bytes or less. |
+### `GET /voices`
 
-Incorrect input gets a `4xx` status and a message of one line. The settings of the model and its seed are fixed, so a sentence gives the same audio each time.
+The answer is JSON:
+
+```ts
+interface Voices { voices: Voice[] }
+interface Voice {
+  id: string;          // "phonon/hugh"
+  name: string;        // "Hugh"
+  gender: "female" | "male";
+  locale: string;      // "en-GB" or "en-US"
+  description: string; // one line
+  version: string;     // another text = the same sentence has another sound
+}
+```
+
+A program can keep the audio of a sentence. It must ask for the sentence again only when the `version` of the voice changes.
+
+### `POST /speech`
+
+The body is JSON, with the content type `application/json`:
+
+| Field | Meaning |
+| --- | --- |
+| `voice` | The `id` of a voice of the list. |
+| `text` | One sentence, of 2,000 bytes or less in UTF-8. |
+
+| Answer | Meaning |
+| --- | --- |
+| `200`, `audio/wav` | The sound: a WAV file with 16-bit PCM, one channel, 24 kHz. |
+| `400` and a text | The JSON is not correct, or the server does not have the voice. |
+| `415` and a text | The content type is not JSON. So a web page of another site cannot use a server on your computer. |
+| `422` and a text | The model cannot speak this sentence: it is empty or too long, for example. |
+| `500` and a text | A defect of the server. |
+
+The settings of the model and its seed are fixed, so a sentence gives the same audio each time.
 
 ## The CPU
 
@@ -63,7 +96,7 @@ Install Rust with [rustup](https://rustup.rs), and the C compiler of musl (`musl
 cargo test                                # the server, with the real model
 cargo build --release
 docker build --tag phonon-native-en .     # the image, from the release build
-tests/image.sh                            # the image speaks one sentence
+tests/image.sh                            # the image lists its voices and speaks
 ```
 
 The tests keep the files of the voices in the folder `voices/`. `.cargo/config.toml` has the target and the flags of the compiler: the runtime selects its kernels when it is compiled, and a build without the flags does not start.

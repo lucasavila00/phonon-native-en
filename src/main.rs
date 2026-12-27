@@ -13,25 +13,24 @@ use std::process::ExitCode;
 use std::sync::Arc;
 use std::{env, thread};
 
-use axum::Router;
-use axum::extract::{DefaultBodyLimit, Query, State};
+use axum::extract::State;
+use axum::extract::rejection::JsonRejection;
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
-use serde::Deserialize;
+use axum::{Json, Router};
+use serde::{Deserialize, Serialize};
 use tokio::net::TcpListener;
 use tokio::signal::unix::{SignalKind, signal};
 use tokio::sync::Semaphore;
 
 use crate::files::Folder;
 use crate::speech::{Refused, Speech};
+use crate::voices::{VOICES, Voice};
 
 /// The allocator of musl has one lock for all the threads, and the runtime allocates for each tensor.
 #[global_allocator]
 static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
-
-/// The most bytes of a sentence.
-const SENTENCE_BYTES: usize = 2000;
 
 /// Why the server does not start.
 type Failure = Box<dyn Error + Send + Sync>;
@@ -102,8 +101,8 @@ async fn serve(address: SocketAddr, folder: Folder, threads: usize) -> Result<()
     let speech = Speech::load(&folder).await?;
     let app = Router::new()
         .route("/health", get(async || "ok"))
+        .route("/voices", get(async || Json(Voices { voices: &VOICES })))
         .route("/speech", post(speak))
-        .layer(DefaultBodyLimit::max(SENTENCE_BYTES))
         .with_state(Arc::new(Server { speech, turns: Arc::new(Semaphore::new(threads)) }));
     let listener = TcpListener::bind(address).await?;
     let mut stop = signal(SignalKind::terminate())?;
@@ -116,16 +115,32 @@ async fn serve(address: SocketAddr, folder: Folder, threads: usize) -> Result<()
     Ok(())
 }
 
+/// The answer of `GET /voices`.
+#[derive(Serialize)]
+struct Voices {
+    voices: &'static [Voice],
+}
+
+/// The body of `POST /speech`.
 #[derive(Deserialize)]
 struct Asked {
     voice: String,
+    text: String,
 }
 
 async fn speak(
     State(server): State<Arc<Server>>,
-    Query(asked): Query<Asked>,
-    text: String,
+    asked: Result<Json<Asked>, JsonRejection>,
 ) -> Response {
+    let asked = match asked {
+        Ok(Json(asked)) => asked,
+        // axum gives 422 for this one, but here 422 is only for a sentence that the model cannot speak.
+        Err(JsonRejection::JsonDataError(error)) => {
+            return (StatusCode::BAD_REQUEST, error.body_text()).into_response();
+        }
+        // 415 for another content type: a web page of another site then cannot use a server on the same computer.
+        Err(error) => return error.into_response(),
+    };
     // A caller that goes away leaves the queue: axum drops this function.
     let Ok(turn) = Arc::clone(&server.turns).acquire_owned().await else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
@@ -133,11 +148,12 @@ async fn speak(
     let spoken = tokio::task::spawn_blocking(move || {
         // The work does not stop when its caller goes away: it keeps its turn to its end.
         let _turn = turn;
-        server.speech.say(&asked.voice, &text)
+        server.speech.say(&asked.voice, &asked.text)
     });
     match spoken.await {
         Ok(Ok(wav)) => ([(header::CONTENT_TYPE, "audio/wav")], wav).into_response(),
-        Ok(Err(Refused::Request(why))) => (StatusCode::BAD_REQUEST, why).into_response(),
+        Ok(Err(Refused::Voice(why))) => (StatusCode::BAD_REQUEST, why).into_response(),
+        Ok(Err(Refused::Sentence(why))) => (StatusCode::UNPROCESSABLE_ENTITY, why).into_response(),
         Ok(Err(Refused::Server(why))) => (StatusCode::INTERNAL_SERVER_ERROR, why).into_response(),
         Err(error) => (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()).into_response(),
     }

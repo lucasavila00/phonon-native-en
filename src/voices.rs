@@ -43,12 +43,15 @@ pub const CONFIG: File = file(
 
 /// A voice, as `GET /voices` gives it.
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Voice {
     pub id: &'static str,
     name: &'static str,
     gender: Gender,
     locale: &'static str,
     description: &'static str,
+    /// The price of one minute of sound, in US dollars.
+    dollars_per_minute: u32,
     version: &'static str,
     #[serde(skip)]
     pub file: File,
@@ -69,6 +72,7 @@ pub static VOICES: [Voice; 25] = [
         gender: Gender::Female,
         locale: "en-US",
         description: "Playful, upbeat and Gen Z energy voice with a standard American accent. Perfect for engaging conversations!",
+        dollars_per_minute: 0,
         version: VERSION,
         file: file(
             "NbpkqMVS3CJeq2j8-97c7f8c2.safetensors",
@@ -81,6 +85,7 @@ pub static VOICES: [Voice; 25] = [
         gender: Gender::Female,
         locale: "en-US",
         description: "Cheerful presence with real resonance under it, personable when the copy turns intimate and decisive on the final line.",
+        dollars_per_minute: 0,
         version: VERSION,
         file: file(
             "NIWIOv5vTi5eRMj8-444378eb.safetensors",
@@ -93,6 +98,7 @@ pub static VOICES: [Voice; 25] = [
         gender: Gender::Female,
         locale: "en-US",
         description: "Rounded, soft-edged tone with gentle lift at the end of phrases and an easy, relaxed delivery.",
+        dollars_per_minute: 0,
         version: VERSION,
         file: file(
             "vjFyp2BcCyTlUmYb-958ea94d.safetensors",
@@ -105,6 +111,7 @@ pub static VOICES: [Voice; 25] = [
         gender: Gender::Female,
         locale: "en-US",
         description: "Modern, confident and friendly voice with a standard American accent.",
+        dollars_per_minute: 0,
         version: VERSION,
         file: file(
             "4SZHfMpw-p46Ywgs-6b3da6e2.safetensors",
@@ -117,6 +124,7 @@ pub static VOICES: [Voice; 25] = [
         gender: Gender::Female,
         locale: "en-US",
         description: "Settled, even-toned and genuinely kind, with crisp consonants that hold up over a handset.",
+        dollars_per_minute: 0,
         version: VERSION,
         file: file(
             "bXwrkHhURL1VFJdG-a879938a.safetensors",
@@ -129,6 +137,7 @@ pub static VOICES: [Voice; 25] = [
         gender: Gender::Female,
         locale: "en-US",
         description: "Low, grounded and quick to the point, with a sincerity that keeps an apology honest.",
+        dollars_per_minute: 0,
         version: VERSION,
         file: file(
             "nGzMHMPAWGaJFHOo-a0c3dcb9.safetensors",
@@ -141,6 +150,7 @@ pub static VOICES: [Voice; 25] = [
         gender: Gender::Male,
         locale: "en-US",
         description: "Punchy and close in, with crisp consonant attack that cuts through a music bed and pitch that lifts across each line.",
+        dollars_per_minute: 0,
         version: VERSION,
         file: file(
             "LMDIYE0Oa377Qh6Z-45c58267.safetensors",
@@ -153,6 +163,7 @@ pub static VOICES: [Voice; 25] = [
         gender: Gender::Male,
         locale: "en-US",
         description: "Buoyant and high in energy, with a playful lift at the ends of phrases and clean attack that survives a loud mix.",
+        dollars_per_minute: 0,
         version: VERSION,
         file: file(
             "40QrMVgAxFiUnP9f-0de1098d.safetensors",
@@ -165,6 +176,7 @@ pub static VOICES: [Voice; 25] = [
         gender: Gender::Male,
         locale: "en-US",
         description: "Buoyant energy over a resonant mid-low core, phrases landing softly and consonants cutting through a handset.",
+        dollars_per_minute: 0,
         version: VERSION,
         file: file(
             "0zLApsZfVLLNaEGl-dc1341c8.safetensors",
@@ -177,6 +189,7 @@ pub static VOICES: [Voice; 25] = [
         gender: Gender::Male,
         locale: "en-US",
         description: "A high-energy American adult voice that pushes and encourages with the intensity of someone who genuinely believes in you.",
+        dollars_per_minute: 0,
         version: VERSION,
         file: file(
             "_6Aslh2DxfmnRLmP-beae9e40.safetensors",
@@ -189,6 +202,7 @@ pub static VOICES: [Voice; 25] = [
         gender: Gender::Male,
         locale: "en-US",
         description: "Trim, focused delivery with clean edges on every consonant and a steady, low-set core that carries through phone bandwidth.",
+        dollars_per_minute: 0,
         version: VERSION,
         file: file(
             "qIxlZ7Ei8KvWlyQH-6e04b84d.safetensors",
@@ -201,6 +215,7 @@ pub static VOICES: [Voice; 25] = [
         gender: Gender::Male,
         locale: "en-US",
         description: "Resonant and decisive, with genuine dynamic range, dropping right down for one clause then driving back up.",
+        dollars_per_minute: 0,
         version: VERSION,
         file: file(
             "d9XCyhjo4JhkHF1d-eab20e4f.safetensors",
@@ -213,6 +228,7 @@ pub static VOICES: [Voice; 25] = [
         gender: Gender::Female,
         locale: "en-GB",
         description: "A sparky, attentive British English adult voice that gets to the point with a smile. Ideal for fast, efficient customer support and helpful voice assistants.",
+        dollars_per_minute: 0,
         version: VERSION,
         file: file(
             "6PWnV0Nq4wu7RVBT-56494ee6.safetensors",
@@ -225,6 +241,7 @@ pub static VOICES: [Voice; 25] = [
         gender: Gender::Female,
         locale: "en-GB",
         description: "A young British voice, glossy and confident with fast, girly chatter and bubbly sparkle, perfect for a friendly receptionist or assistant.",
+        dollars_per_minute: 0,
         version: VERSION,
         file: file(
             "GgfEkEJtxZR7gnpy-eb3cd474.safetensors",
@@ -237,6 +254,7 @@ pub static VOICES: [Voice; 25] = [
         gender: Gender::Female,
         locale: "en-GB",
         description: "A confident, upbeat British English adult voice with infectious energy. Perfect for proactive assistants and motivating customer success calls.",
+        dollars_per_minute: 0,
         version: VERSION,
         file: file(
             "uem82D50GRv2Dwma-d41a8f01.safetensors",
@@ -249,6 +267,7 @@ pub static VOICES: [Voice; 25] = [
         gender: Gender::Female,
         locale: "en-GB",
         description: "A young British voice with sharp, enthusiastic energy and crisp articulation, sparky and to the point for customer support and care.",
+        dollars_per_minute: 0,
         version: VERSION,
         file: file(
             "y9bQqIDnyxwqK01t-21eade9d.safetensors",
@@ -261,6 +280,7 @@ pub static VOICES: [Voice; 25] = [
         gender: Gender::Female,
         locale: "en-GB",
         description: "A bubbly, friendly British English adult voice that puts callers instantly at ease. Great for onboarding assistants and warm concierge interactions.",
+        dollars_per_minute: 0,
         version: VERSION,
         file: file(
             "gDT1nz7Ie36ZhL-C-1980ab3c.safetensors",
@@ -273,6 +293,7 @@ pub static VOICES: [Voice; 25] = [
         gender: Gender::Female,
         locale: "en-GB",
         description: "Sparky and to the point, high forward energy with clean edges on the consonants and the range to drop low for one line then climb back.",
+        dollars_per_minute: 0,
         version: VERSION,
         file: file(
             "m9MxpY6IUGXtWp76-a906ebf1.safetensors",
@@ -285,6 +306,7 @@ pub static VOICES: [Voice; 25] = [
         gender: Gender::Male,
         locale: "en-GB",
         description: "Punchy and forward, with crisp consonant attack and a pitch that lifts across a line, sitting high over a music bed.",
+        dollars_per_minute: 0,
         version: VERSION,
         file: file(
             "X6NceqF285Gr04gb-4de75497.safetensors",
@@ -297,6 +319,7 @@ pub static VOICES: [Voice; 25] = [
         gender: Gender::Male,
         locale: "en-GB",
         description: "Soft and close, airy in texture, with lively pitch movement and an attentive, sincere delivery.",
+        dollars_per_minute: 0,
         version: VERSION,
         file: file(
             "YyKcxPG7iIgS3jsK-3169d74b.safetensors",
@@ -309,6 +332,7 @@ pub static VOICES: [Voice; 25] = [
         gender: Gender::Male,
         locale: "en-GB",
         description: "Efficient and firm, sincere in attention, with tidy articulation that holds up at phone bandwidth.",
+        dollars_per_minute: 0,
         version: VERSION,
         file: file(
             "zUCxzrOrugTSis03-ff1d0735.safetensors",
@@ -321,6 +345,7 @@ pub static VOICES: [Voice; 25] = [
         gender: Gender::Male,
         locale: "en-GB",
         description: "Light and airy, sitting a touch higher, with crisp consonants and a slow, patient delivery.",
+        dollars_per_minute: 0,
         version: VERSION,
         file: file(
             "JOW0vchyswkQUMDS-cc9ac110.safetensors",
@@ -333,6 +358,7 @@ pub static VOICES: [Voice; 25] = [
         gender: Gender::Male,
         locale: "en-GB",
         description: "A sparky, attentive British English adult voice that gets to the point with a smile. Ideal for fast, efficient customer support and helpful voice assistants.",
+        dollars_per_minute: 0,
         version: VERSION,
         file: file(
             "dME3IWyZBvmh1n1q-09ab315c.safetensors",
@@ -345,6 +371,7 @@ pub static VOICES: [Voice; 25] = [
         gender: Gender::Male,
         locale: "en-GB",
         description: "Sparky and close in, quick off the mark, with firm consonants and the range to drop right down for a clause then come back up.",
+        dollars_per_minute: 0,
         version: VERSION,
         file: file(
             "Zn7g6NxLqXlJb7Qi-baea0ea9.safetensors",
@@ -357,6 +384,7 @@ pub static VOICES: [Voice; 25] = [
         gender: Gender::Female,
         locale: "en-GB",
         description: "Full, rich mid-range tones, softly relaxed and spoken close to the mic, moving briskly with light pitch play.",
+        dollars_per_minute: 0,
         version: VERSION,
         file: file(
             "gfP44RlHwr2kEwk7-bcc207a7.safetensors",

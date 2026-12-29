@@ -40,6 +40,7 @@ impl Server {
         let answer = self.http.post(url).json(&asked).send().await.expect("an answer");
         assert_eq!(answer.status(), StatusCode::OK, "{:?}", answer.text().await);
         assert_eq!(answer.headers()[header::CONTENT_TYPE], "audio/wav");
+        assert_eq!(answer.headers()["speech-cost-dollars"], "0");
         answer.bytes().await.expect("a body").to_vec()
     }
 
@@ -103,6 +104,7 @@ async fn the_server_speaks_its_voices() {
             "gender": "male",
             "locale": "en-GB",
             "description": "Soft and close, airy in texture, with lively pitch movement and an attentive, sincere delivery.",
+            "dollarsPerMinute": 0,
             "version": "1",
         }))
     );

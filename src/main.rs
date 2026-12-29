@@ -32,6 +32,9 @@ use crate::voices::{VOICES, Voice};
 #[global_allocator]
 static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
+/// The header with the cost of a sentence, in US dollars. This server is free.
+const COST: &str = "speech-cost-dollars";
+
 /// Why the server does not start.
 type Failure = Box<dyn Error + Send + Sync>;
 
@@ -151,7 +154,9 @@ async fn speak(
         server.speech.say(&asked.voice, &asked.text)
     });
     match spoken.await {
-        Ok(Ok(wav)) => ([(header::CONTENT_TYPE, "audio/wav")], wav).into_response(),
+        Ok(Ok(wav)) => {
+            ([(header::CONTENT_TYPE.as_str(), "audio/wav"), (COST, "0")], wav).into_response()
+        }
         Ok(Err(Refused::Voice(why))) => (StatusCode::BAD_REQUEST, why).into_response(),
         Ok(Err(Refused::Sentence(why))) => (StatusCode::UNPROCESSABLE_ENTITY, why).into_response(),
         Ok(Err(Refused::Server(why))) => (StatusCode::INTERNAL_SERVER_ERROR, why).into_response(),

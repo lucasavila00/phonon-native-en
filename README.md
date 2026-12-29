@@ -54,6 +54,7 @@ interface Voice {
   gender: "female" | "male";
   locale: string;      // "en-GB" or "en-US"
   description: string; // one line
+  dollarsPerMinute: 0; // the price of one minute of sound, in US dollars: the server is free
   version: string;     // another text = the same sentence has another sound
 }
 ```
@@ -71,7 +72,7 @@ The body is JSON, with the content type `application/json`:
 
 | Answer | Meaning |
 | --- | --- |
-| `200`, `audio/wav` | The sound: a WAV file with 16-bit PCM, one channel, 24 kHz. |
+| `200`, `audio/wav` | The sound: a WAV file with 16-bit PCM, one channel, 24 kHz. The header `Speech-Cost-Dollars` has the cost of the sentence in US dollars: `0`. |
 | `400` and a text | The JSON is not correct, or the server does not have the voice. |
 | `415` and a text | The content type is not JSON. So a web page of another site cannot use a server on your computer. |
 | `422` and a text | The model cannot speak this sentence: it is empty or too long, for example. |
